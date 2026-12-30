@@ -241,6 +241,7 @@ static class Start
             }
             return bad;
         }
-        Application.EnableVisualStyles(); Application.Run(new Window()); return 0;
+        try { Application.EnableVisualStyles(); Application.Run(new Window()); return 0; }
+        catch (Exception e) { MessageBox.Show(e.ToString(), "Jackbox: more players", MessageBoxButtons.OK, MessageBoxIcon.Error); return 1; }
     }
 }
