@@ -33,7 +33,7 @@ A new option in the world vote. It plays every world in a row, with a map scene 
 ## Good to know
 
 - Works with every language of the games. The new texts are in English, or in Portuguese if you use the [Brazilian Portuguese translation](https://github.com/party-mods/jackbox11-ptbr) of Party Pack 11.
-- Using the translation too? Install or update the translation **first**, then run this installer.
+- Using the translation too? Both work together, in any order (translation 1.18 or newer).
 - When it opens, the installer checks this page for a newer version and updates itself. It sends nothing about your PC.
 - A Steam update or *Verify integrity* removes the mod. Run the installer again.
 - If a game file is not a version the installer knows, it says so and changes nothing.
@@ -74,7 +74,7 @@ Uma opção nova na votação de mapas. Joga todos os mapas em sequência, com u
 ## Bom saber
 
 - Funciona em todos os idiomas dos jogos. Os textos novos ficam em inglês, ou em português se você usa a [tradução PT-BR](https://github.com/party-mods/jackbox11-ptbr) do Party Pack 11.
-- Usa a tradução também? Instale ou atualize a tradução **primeiro** e depois rode este instalador.
+- Usa a tradução também? Os dois funcionam juntos, em qualquer ordem (tradução 1.18 ou mais nova).
 - Ao abrir, o instalador procura uma versão nova nesta página e se atualiza sozinho. Ele não envia nada do seu PC.
 - Uma atualização da Steam ou *Verificar integridade* remove o mod. Rode o instalador de novo.
 - Quiplash 3 e Trivia Murder Party 2 só funcionam no Party Starter, não nos Party Packs 6 e 7.
