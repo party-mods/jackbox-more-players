@@ -97,15 +97,24 @@ static class Core
     }
     static string BackupDir(Game g) { return Path.Combine(g.Dir, Backup, g.Id); }
     static string FileOf(Game g, string rel) { return At(Path.Combine(g.Dir, "games", g.Id), rel); }
+    // what this mod wrote last time, so that a newer version can update an older one
+    static Dictionary<string, string> Written(Game g)
+    {
+        var d = new Dictionary<string, string>(); string f = Path.Combine(BackupDir(g), "installed.txt");
+        if (File.Exists(f)) foreach (var l in File.ReadAllLines(f)) { var p = l.Split('|'); if (p.Length == 2) d[p[0]] = p[1]; }
+        return d;
+    }
+    static bool Older(Game g, Dictionary<string, string> w, string rel, string h) { return w.ContainsKey(rel) && w[rel] == h && File.Exists(At(BackupDir(g), rel)); }
     public static St State(Game g)
     {
         if (!Has(g, g.Dir)) return St.Missing;
-        bool all = true;
+        bool all = true; var w = Written(g);
         foreach (var r in Of(g).GroupBy(x => x.Rel))
         {
             string f = FileOf(g, r.Key); if (!File.Exists(f)) return St.Unknown;
             string h = Hash(Body(f)); if (r.Any(x => x.New == h)) continue;
-            all = false; if (!r.Any(x => x.Old == h)) return St.Unknown;
+            all = false; if (r.Any(x => x.Old == h)) continue;
+            if (!Older(g, w, r.Key, h) || !r.Any(x => x.Old == Hash(Body(At(BackupDir(g), r.Key))))) return St.Unknown;
         }
         return all ? St.Installed : St.Ready;
     }
@@ -123,34 +132,37 @@ static class Core
     static void Closed(Game g) { if (Process.GetProcessesByName(g.Pack).Length > 0) throw new Exception(L("O jogo está aberto. Feche e tente de novo: ", "The game is running. Close it and try again: ") + g.Pack); }
     public static void Install(Game g)
     {
-        Closed(g); var todo = new List<Action>(); var undo = new List<Action>();
+        Closed(g); var todo = new List<Action>(); var undo = new List<Action>(); var w = Written(g);
         // nothing is written until every file of this game was checked and rebuilt
         foreach (var r in Of(g).GroupBy(x => x.Rel))
         {
             string rel = r.Key, f = FileOf(g, rel), k = At(BackupDir(g), rel); var a = Body(f); string h = Hash(a);
-            if (r.Any(x => x.New == h)) continue;
+            if (r.Any(x => x.New == h)) { w[rel] = h; continue; }
+            bool old = !r.Any(x => x.Old == h) && Older(g, w, rel, h); if (old) { a = Body(k); h = Hash(a); }
             var it = r.FirstOrDefault(x => x.Old == h); if (it == null) throw new Exception(L("Versão desconhecida de ", "Unknown version of ") + rel);
             var b = Patch(a, Entry(it.Delta), it.Size); if (Hash(b) != it.New) throw new Exception(L("Falha ao montar ", "Could not build ") + rel);
+            w[rel] = it.New;
             todo.Add(() =>
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(k)); if (File.Exists(k)) File.SetAttributes(k, FileAttributes.Normal);
-                File.Copy(f, k, true); undo.Add(() => File.Copy(k, f, true)); Save(f, b, rel.EndsWith(".swf"));
+                if (!old) File.Copy(f, k, true); undo.Add(() => File.Copy(k, f, true)); Save(f, b, rel.EndsWith(".swf"));
             });
         }
         try { foreach (var t in todo) t(); }
         catch (Exception) { foreach (var u in undo) try { u(); } catch (Exception) { } throw; }
+        if (todo.Count > 0 || Directory.Exists(BackupDir(g))) File.WriteAllLines(Path.Combine(BackupDir(g), "installed.txt"), w.Select(x => x.Key + "|" + x.Value).ToArray());
         Menu(g, g.To);
     }
     public static bool Remove(Game g)
     {
         if (!Has(g, g.Dir) || !Directory.Exists(BackupDir(g))) return false;
-        Closed(g);
+        Closed(g); var w = Written(g);
         foreach (var r in Of(g).GroupBy(x => x.Rel))
         {
             string f = FileOf(g, r.Key), k = At(BackupDir(g), r.Key); if (!File.Exists(k)) continue;
             // a file that Steam or another mod replaced since then is left alone
             bool there = File.Exists(f);
-            if (!there || r.Any(x => x.New == Hash(Body(f)))) { if (there) File.SetAttributes(f, FileAttributes.Normal); File.Copy(k, f, true); }
+            if (!there || r.Any(x => x.New == Hash(Body(f))) || Older(g, w, r.Key, Hash(Body(f)))) { if (there) File.SetAttributes(f, FileAttributes.Normal); File.Copy(k, f, true); }
             File.SetAttributes(k, FileAttributes.Normal);
         }
         Directory.Delete(BackupDir(g), true); string p = Path.Combine(g.Dir, Backup); if (Directory.GetFileSystemEntries(p).Length == 0) Directory.Delete(p);
@@ -178,6 +190,7 @@ class Window : Form
         take.SetBounds(284, 300, 150, 44); take.Text = Core.L("Desfazer", "Undo"); take.FlatStyle = FlatStyle.Flat; take.Click += delegate { Go(false); };
         browse.SetBounds(444, 300, 152, 44); browse.Text = Core.L("Procurar pasta", "Find folder"); browse.FlatStyle = FlatStyle.Flat; browse.Click += delegate { Browse(); };
         state.SetBounds(24, 356, 572, 54); Controls.AddRange(new Control[] { put, take, browse, state });
+        Shown += delegate { Updater.Start(this, "jackbox-more-players", "JackboxMorePlayers-Installer.exe", Core.Pt, () => browse.Enabled, m => { if (m != null) put.Enabled = take.Enabled = browse.Enabled = false; else Work(() => { }, null); state.Text = m ?? ""; }); };
         Shown += delegate { Work(() => { foreach (var g in Core.Games) g.Dir = Core.Find(g); }, null); };
     }
     void Browse()
